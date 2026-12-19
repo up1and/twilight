@@ -23,7 +23,7 @@ import {
   fetchLegend,
   resolveApiUrl
 } from "../utils/api-client";
-import { roundToNearestTenMinutes } from "../utils/time-utils";
+import { roundToNearestTenMinutes, toUtc } from "../utils/time-utils";
 import type {
   CompositeType,
   MapConfig,
@@ -189,11 +189,11 @@ export default function MapView() {
     };
   });
 
-  const [selectedTime, setSelectedTime] = useState<dayjs.Dayjs>(
-    roundToNearestTenMinutes(dayjs().utc())
+  const [selectedTime, setSelectedTime] = useState<dayjs.Dayjs>(() =>
+    roundToNearestTenMinutes(dayjs.utc())
   );
-  const [timelineTime, setTimelineTime] = useState<dayjs.Dayjs>(
-    roundToNearestTenMinutes(dayjs().utc())
+  const [timelineTime, setTimelineTime] = useState<dayjs.Dayjs>(() =>
+    roundToNearestTenMinutes(dayjs.utc())
   );
   const [viewportBounds, setViewportBounds] = useState<
     [number, number, number, number] | null
@@ -298,7 +298,7 @@ export default function MapView() {
         (composite) =>
           composite in composites && composites[composite]?.timestamp !== null
       )
-      .map((composite) => dayjs(composites[composite].timestamp!));
+      .map((composite) => toUtc(composites[composite].timestamp!));
 
     if (selectedTimestamps.length > 0) {
       // Use earliest time from selected composites if available
@@ -352,17 +352,17 @@ export default function MapView() {
   };
 
   // Handle time change from TimeRangeSelector
-  const handleTimeChange = (time: dayjs.Dayjs) => {
+  const handleTimeChange = useCallback((time: dayjs.Dayjs) => {
     setSelectedTime(time);
-  };
+  }, []);
 
   // Handle time range change from TimeRangeSelector
-  const handleTimeRangeChange = (
-    _startTime: dayjs.Dayjs,
-    endTime: dayjs.Dayjs
-  ) => {
-    setTimelineTime(endTime);
-  };
+  const handleTimeRangeChange = useCallback(
+    (_startTime: dayjs.Dayjs, endTime: dayjs.Dayjs) => {
+      setTimelineTime(endTime);
+    },
+    []
+  );
 
   // Handle current viewport bounds change
   const handleViewportBoundsChange = (
@@ -421,7 +421,7 @@ export default function MapView() {
         const initialSelected = initialSelectionRef.current;
         const timestamps = initialSelected
           .filter((c) => c in data && data[c]?.timestamp !== null)
-          .map((c) => dayjs(data[c].timestamp!));
+          .map((c) => toUtc(data[c].timestamp!));
 
         if (timestamps.length > 0) {
           const earliest = timestamps.reduce((a, b) => (a.isBefore(b) ? a : b));

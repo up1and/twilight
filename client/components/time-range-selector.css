@@ -119,7 +119,14 @@
 }
 
 .lookback-option {
+  display: block;
+  width: 100%;
   padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
   cursor: pointer;
   font-size: 12px;
   transition: background-color 0.2s;
@@ -154,6 +161,8 @@
   box-sizing: border-box; /* Include padding in height */
   width: 100%; /* Set to 70% width */
   touch-action: none; /* Prevent browser handling of touch events */
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .timeline.dragging {
