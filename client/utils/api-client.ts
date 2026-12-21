@@ -3,7 +3,14 @@
  * Handles API requests using ky HTTP client
  */
 import ky from "ky";
-import type { TileJSON, Task, Sync, Profile, CompositeInfo } from "./types";
+import type {
+  TileJSON,
+  MapConfig,
+  Task,
+  Sync,
+  Profile,
+  CompositeInfo
+} from "./types";
 import { storage } from "./storage";
 
 interface TasksResponse {
@@ -164,6 +171,35 @@ export async function fetchTileJSON(
     console.error(`Error fetching TileJSON for ${composite}:`, error);
     return null;
   }
+}
+
+/**
+ * Fetch TileJSON metadata for a composite and convert it into the map
+ * configuration consumed by the map view
+ *
+ * @param composite - The composite name (e.g., 'true_color', 'ir_clouds', 'ash')
+ * @returns A Promise resolving to a MapConfig or null if the request fails
+ */
+export async function fetchMapConfig(
+  composite: string
+): Promise<MapConfig | null> {
+  if (!composite) return null;
+
+  const tileJson = await fetchTileJSON(composite);
+  if (!tileJson) return null;
+
+  return {
+    bounds: tileJson.bounds
+      ? [
+          [tileJson.bounds[1], tileJson.bounds[0]],
+          [tileJson.bounds[3], tileJson.bounds[2]]
+        ]
+      : null,
+    minZoom: tileJson.minzoom || 1,
+    maxZoom: tileJson.maxzoom || 18,
+    tileUrl: tileJson.tiles[0],
+    attribution: tileJson.attribution || ""
+  };
 }
 
 /**

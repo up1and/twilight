@@ -14,6 +14,7 @@ import {
   Filler
 } from "chart.js";
 import { Line } from "react-chartjs-2";
+import type { ChartOptions, TooltipItem } from "chart.js";
 
 import {
   fetchTasks,
@@ -401,23 +402,23 @@ const ResourceChart = ({ data }: { data: ResourceData[] }) => {
     ]
   };
 
-  const options = {
+  const options: ChartOptions<"line"> = {
     responsive: true,
     maintainAspectRatio: false,
     interaction: {
-      mode: "index" as const,
+      mode: "index",
       intersect: false
     },
     plugins: {
       legend: {
-        position: "top" as const
+        position: "top"
       },
       tooltip: {
         callbacks: {
           title: () => "",
-          label: (context: any) => {
+          label: (context: TooltipItem<"line">) => {
             const label = context.dataset.label || "";
-            const value = context.raw;
+            const value = Number(context.raw);
             if (label === "CPU") {
               return `${label}: ${value.toFixed(1)}%`;
             }
@@ -432,22 +433,22 @@ const ResourceChart = ({ data }: { data: ResourceData[] }) => {
           offset: false
         },
         ticks: {
-          callback: function (index: any) {
-            return index % 5 === 0 ? index : null;
+          callback: function (tickValue, index) {
+            return index % 5 === 0 ? tickValue : null;
           }
         }
       },
       y: {
-        type: "linear" as const,
-        position: "right" as const,
+        type: "linear",
+        position: "right",
         title: {
           display: true,
           text: "CPU"
         }
       },
       y1: {
-        type: "linear" as const,
-        position: "left" as const,
+        type: "linear",
+        position: "left",
         grid: {
           drawOnChartArea: false
         },
@@ -596,8 +597,8 @@ export default function Dashboard() {
         setTasks(data.tasks || []);
         setTaskTotalPages(data.pages || 1);
       }
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       fetchingRef.current = false;
     }
@@ -617,13 +618,13 @@ export default function Dashboard() {
         // Filtering locally if status is provided, otherwise using data.syncs
         setSyncs(
           syncParams.status
-            ? items.filter((item: any) => item.status === syncParams.status)
+            ? items.filter((item) => item.status === syncParams.status)
             : items
         );
         setSyncTotalPages(data.pages || 1);
       }
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       fetchingRef.current = false;
     }
@@ -644,13 +645,21 @@ export default function Dashboard() {
 
   // Sync data based on active tab and filter parameters
   useEffect(() => {
-    activeTab === "tasks" ? loadTasks() : loadSyncs();
+    if (activeTab === "tasks") {
+      loadTasks();
+    } else {
+      loadSyncs();
+    }
   }, [activeTab, loadTasks, loadSyncs]);
 
   // Auto-refresh every 60 seconds
   useEffect(() => {
     const interval = setInterval(() => {
-      activeTab === "tasks" ? loadTasks() : loadSyncs();
+      if (activeTab === "tasks") {
+        loadTasks();
+      } else {
+        loadSyncs();
+      }
     }, 60000);
     return () => clearInterval(interval);
   }, [activeTab, loadTasks, loadSyncs]);

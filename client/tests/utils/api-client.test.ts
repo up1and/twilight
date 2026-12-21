@@ -157,6 +157,49 @@ describe("api-client", () => {
     );
   });
 
+  it("converts tile JSON into a map config", async () => {
+    responder = () =>
+      jsonResponse({
+        tiles: ["/tiles/true-color/{time}/{z}/{x}/{y}.png"],
+        bounds: [70, 0, 150, 55],
+        minzoom: 2,
+        maxzoom: 9,
+        attribution: "© Himawari"
+      });
+
+    await expect(api.fetchMapConfig("true_color")).resolves.toEqual({
+      bounds: [
+        [0, 70],
+        [55, 150]
+      ],
+      minZoom: 2,
+      maxZoom: 9,
+      tileUrl: "http://localhost:3000/tiles/true-color/{time}/{z}/{x}/{y}.png",
+      attribution: "© Himawari"
+    });
+  });
+
+  it("falls back to default map config values for omitted tile JSON fields", async () => {
+    responder = () =>
+      jsonResponse({
+        tiles: ["/tiles/true-color/{time}/{z}/{x}/{y}.png"]
+      });
+
+    await expect(api.fetchMapConfig("true_color")).resolves.toEqual({
+      bounds: null,
+      minZoom: 1,
+      maxZoom: 18,
+      tileUrl: "http://localhost:3000/tiles/true-color/{time}/{z}/{x}/{y}.png",
+      attribution: ""
+    });
+  });
+
+  it("returns null map config when the tile JSON request fails", async () => {
+    responder = () => jsonResponse({ error: "boom" }, 500);
+
+    await expect(api.fetchMapConfig("true_color")).resolves.toBeNull();
+  });
+
   it("prefixes relative URLs with the configured API base", () => {
     expect(api.resolveApiUrl("/tiles/a.png")).toBe(
       "http://localhost:3000/tiles/a.png"

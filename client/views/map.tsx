@@ -19,7 +19,7 @@ import LayerButton from "../components/layer-button";
 import { useIsMobile } from "../hooks/use-mobile";
 import {
   fetchComposites,
-  fetchTileJSON,
+  fetchMapConfig,
   fetchLegend,
   resolveApiUrl
 } from "../utils/api-client";
@@ -39,28 +39,48 @@ import "./map.css";
 dayjs.extend(utc);
 
 // VectorGrid Layer component with overzooming support
+type VectorGridStyles = Record<string, L.PathOptions>;
+
+type VectorGridProtobuf = (
+  url: string,
+  options: Record<string, unknown>
+) => L.Layer;
+
 function VectorGridLayer({
   url,
   styles
 }: {
   url: string;
-  styles: { [layerName: string]: any };
+  styles: VectorGridStyles;
 }) {
   const map = useMap();
+  // `styles` is only read when the layer is created. Keep the latest value in
+  // a ref so an inline object literal from the parent doesn't recreate the
+  // layer on every render (and doesn't need to be an effect dependency).
+  const stylesRef = useRef(styles);
+
+  useEffect(() => {
+    stylesRef.current = styles;
+  }, [styles]);
 
   useEffect(() => {
     if (!map) return;
 
     // Check if vectorGrid is available
-    if (!(window.L as any)?.vectorGrid?.protobuf) {
+    const vectorGrid = (
+      window.L as unknown as
+        | { vectorGrid?: { protobuf?: VectorGridProtobuf } }
+        | undefined
+    )?.vectorGrid;
+    if (!vectorGrid?.protobuf) {
       console.error("Leaflet VectorGrid plugin is not loaded");
       return;
     }
 
     try {
       // Create vector grid layer with overzooming support
-      const vectorGridLayer = (window.L as any).vectorGrid.protobuf(url, {
-        vectorTileLayerStyles: styles,
+      const vectorGridLayer = vectorGrid.protobuf(url, {
+        vectorTileLayerStyles: stylesRef.current,
         interactive: false,
         // Add overzooming support - use zoom 6 data for zoom levels 7-10
         maxNativeZoom: 6,
@@ -84,7 +104,7 @@ function VectorGridLayer({
     } catch (error) {
       console.error("Error creating VectorGrid layer:", error);
     }
-  }, [map, url]); // Only depend on map and url
+  }, [map, url]);
 
   return null;
 }
@@ -116,6 +136,13 @@ function MapViewportBoundsTracker({
   ) => void;
 }) {
   const map = useMap();
+  // The parent passes a plain (non-memoized) callback; keep the latest one in
+  // a ref so the effect only re-subscribes when the map changes.
+  const onBoundsChangeRef = useRef(onBoundsChange);
+
+  useEffect(() => {
+    onBoundsChangeRef.current = onBoundsChange;
+  }, [onBoundsChange]);
 
   useEffect(() => {
     if (!map) return;
@@ -128,7 +155,7 @@ function MapViewportBoundsTracker({
         bounds.getEast(),
         bounds.getNorth()
       ];
-      onBoundsChange(bbox, Math.round(map.getZoom()));
+      onBoundsChangeRef.current(bbox, Math.round(map.getZoom()));
     };
 
     // Update bounds initially
@@ -308,49 +335,6 @@ export default function MapView() {
     }
   }, [composites, selectedComposites]);
 
-  // Fetch TileJSON data for a specific composite
-  const fetchTileJSONForComposite = async (composite: CompositeType) => {
-    // Get the original key from formatted name
-    if (!composite) {
-      console.error(`Could not find original key for composite: ${composite}`);
-      return null;
-    }
-
-    try {
-      // Fetch TileJSON data
-      const tileJson = await fetchTileJSON(composite);
-
-      if (tileJson) {
-        // Create a MapConfig from TileJSON data
-        const mapConfig: MapConfig = {
-          bounds: tileJson.bounds
-            ? [
-                [tileJson.bounds[1], tileJson.bounds[0]],
-                [tileJson.bounds[3], tileJson.bounds[2]]
-              ]
-            : null,
-          minZoom: tileJson.minzoom || 1,
-          maxZoom: tileJson.maxzoom || 18,
-          tileUrl: tileJson.tiles[0],
-          attribution: tileJson.attribution || ""
-        };
-
-        // Update mapConfigs state
-        setMapConfigs((prev) => ({
-          ...prev,
-          [composite]: mapConfig
-        }));
-
-        return mapConfig;
-      }
-    } catch (error) {
-      console.error(`Error fetching TileJSON for ${composite}:`, error);
-    }
-
-    // Return a default config if TileJSON fetch fails
-    return null;
-  };
-
   // Handle time change from TimeRangeSelector
   const handleTimeChange = useCallback((time: dayjs.Dayjs) => {
     setSelectedTime(time);
@@ -451,51 +435,77 @@ export default function MapView() {
     return () => clearInterval(intervalId);
   }, []);
 
-  useEffect(() => {
-    if (!isTimeSettled) return;
-    if (latestCompositeTime && !latestCompositeTime.isSame(selectedTime)) {
-      const diffMinutes = selectedTime.diff(latestCompositeTime, "minute");
+  // Follow newly-arrived latest data only when the latest timestamp actually
+  // advances: identical polling results don't re-trigger it, and a manual
+  // selection is respected because this effect doesn't run when selectedTime
+  // changes. The functional update reads the freshest selection without
+  // making selectedTime a dependency.
+  const lastFollowedLatestRef = useRef<number | null>(null);
 
-      if (diffMinutes > -30) {
-        console.log(
-          `selected time is ${diffMinutes} minutes behind latest data, resetting to latest composite time.`
-        );
-        setSelectedTime(latestCompositeTime);
-      }
-    }
+  useEffect(() => {
+    if (!isTimeSettled || !latestCompositeTime) return;
+
+    const latestMs = latestCompositeTime.valueOf();
+    if (lastFollowedLatestRef.current === latestMs) return;
+    lastFollowedLatestRef.current = latestMs;
+
+    setSelectedTime((prev) => {
+      if (prev.isSame(latestCompositeTime)) return prev;
+      const diffMinutes = prev.diff(latestCompositeTime, "minute");
+      return diffMinutes > -30 ? latestCompositeTime : prev;
+    });
   }, [latestCompositeTime, isTimeSettled]);
 
-  // Update map configurations when selected composites change.
+  // Update map configurations for selected composites that don't have one yet.
   useEffect(() => {
-    const updateMapConfigs = async () => {
-      for (const composite of selectedComposites) {
-        if (!mapConfigs[composite]) {
-          await fetchTileJSONForComposite(composite);
+    const missing = selectedComposites.filter(
+      (composite) => !mapConfigs[composite]
+    );
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      for (const composite of missing) {
+        if (cancelled) return;
+        const config = await fetchMapConfig(composite);
+        if (cancelled) return;
+        if (config) {
+          setMapConfigs((prev) => ({
+            ...prev,
+            [composite]: config
+          }));
         }
       }
+    })();
+
+    return () => {
+      cancelled = true;
     };
+  }, [selectedComposites, mapConfigs]);
 
-    updateMapConfigs();
-  }, [selectedComposites]);
-
-  // Fetch legend data when selected composites change
+  // Fetch legend data for selected composites that don't have one yet.
   useEffect(() => {
-    const fetchLegends = async () => {
-      for (const composite of selectedComposites) {
-        if (!legends[composite]) {
-          const data = await fetchLegend(composite);
-          if (data) {
-            setLegends((prev) => ({
-              ...prev,
-              [composite]: data
-            }));
-          }
+    const missing = selectedComposites.filter((composite) => !legends[composite]);
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      for (const composite of missing) {
+        if (cancelled) return;
+        const data = await fetchLegend(composite);
+        if (data && !cancelled) {
+          setLegends((prev) => ({
+            ...prev,
+            [composite]: data
+          }));
         }
       }
-    };
+    })();
 
-    fetchLegends();
-  }, [selectedComposites]);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedComposites, legends]);
 
   return (
     <main className="map-page">
