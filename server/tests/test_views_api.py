@@ -4,7 +4,7 @@ Tests for API views
 import datetime
 import json
 
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 
 class TestCreateTask:
@@ -397,6 +397,19 @@ class TestGetSyncs:
         assert "total" in result
         assert result["page"] == 1
         assert result["per_page"] == 20
+
+    def test_get_syncs_passes_source_and_status_filters(self, app, client):
+        manager = Mock()
+        manager.get_syncs.return_value = ([], 0)
+        headers = {"Authorization": f"Bearer {app.config['AUTH_KEY']}"}
+
+        with patch.object(app, "sync_manager", manager):
+            response = client.get(
+                "/api/syncs?source=himawari&status=completed", headers=headers
+            )
+
+        assert response.status_code == 200
+        manager.get_syncs.assert_called_once_with("himawari", 20, 0, "completed")
 
 
 class TestCreateSnapshot:

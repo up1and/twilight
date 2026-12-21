@@ -47,7 +47,7 @@ export interface Task {
   task_id: string;
   composite: string;
   timestamp: string;
-  status: "pending" | "processing" | "completed" | "failed";
+  status: "pending" | "running" | "completed" | "failed";
   priority: string;
   worker_id?: string;
   created: string;

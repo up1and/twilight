@@ -611,16 +611,11 @@ export default function Dashboard() {
       const data = await fetchSyncs(
         syncParams.page,
         10,
+        undefined,
         syncParams.status || undefined
       );
       if (data) {
-        const items = data.syncs || [];
-        // Filtering locally if status is provided, otherwise using data.syncs
-        setSyncs(
-          syncParams.status
-            ? items.filter((item) => item.status === syncParams.status)
-            : items
-        );
+        setSyncs(data.syncs || []);
         setSyncTotalPages(data.pages || 1);
       }
     } catch (e) {
@@ -718,7 +713,7 @@ export default function Dashboard() {
                 <FilterGroup
                   label="Status"
                   value={taskParams.status}
-                  options={["pending", "processing", "completed", "failed"].map(
+                  options={["pending", "running", "completed", "failed"].map(
                     (v) => ({ label: v.toUpperCase(), value: v })
                   )}
                   onChange={(v) =>

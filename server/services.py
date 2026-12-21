@@ -329,8 +329,8 @@ class SyncManager:
             return None
         return SyncModel.from_json(sync_json).to_dict()
         
-    def get_syncs(self, source=None, limit=20, offset=0):
-        """Get sync records with pagination and optional source filtering"""
+    def get_syncs(self, source=None, limit=20, offset=0, status=None):
+        """Get sync records with pagination and optional source/status filtering"""
         timestamp_keys = self.redis.zrevrange(self.timestamps_key, 0, -1)
         results = []
         
@@ -338,8 +338,11 @@ class SyncManager:
             sync_json = self.redis.hget(self.syncs_key, timestamp_key)
             if sync_json:
                 sync = SyncModel.from_json(sync_json)
-                if source is None or sync.source == source:
-                    results.append(sync.to_dict())
+                if source is not None and sync.source != source:
+                    continue
+                if status is not None and sync.status != status:
+                    continue
+                results.append(sync.to_dict())
         
         total = len(results)
         # Apply pagination on filtered results

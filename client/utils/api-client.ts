@@ -207,7 +207,7 @@ export async function fetchMapConfig(
  *
  * @param page - Page number (default: 1)
  * @param perPage - Items per page (default: 20)
- * @param status - Optional status filter (pending, processing, completed, failed)
+ * @param status - Optional status filter (pending, running, completed, failed)
  * @param composite - Optional composite filter
  * @param priority - Optional priority filter (low, normal, high)
  * @returns A Promise resolving to tasks list response or null if the request fails

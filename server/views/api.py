@@ -454,8 +454,11 @@ def get_syncs():
         }), 400
 
     source = request.args.get("source")
+    status = request.args.get("status")
     offset = (page - 1) * per_page
-    syncs, total = current_app.sync_manager.get_syncs(source, per_page, offset)
+    syncs, total = current_app.sync_manager.get_syncs(
+        source, per_page, offset, status
+    )
     
     return jsonify({
         "syncs": syncs,

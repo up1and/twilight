@@ -471,6 +471,35 @@ class TestSyncManager:
         # Verify Redis calls
         mock_redis.zrevrange.assert_called_with("syncs_timestamps", 0, -1)
     
+    def test_get_syncs_filters_by_status(self, mock_redis, sample_timestamp):
+        manager = SyncManager(mock_redis)
+        mock_redis.zrevrange.return_value = [
+            "himawari:20250115_1200",
+            "himawari:20250115_1000",
+            "goes:20250115_0800",
+        ]
+
+        completed = SyncModel("himawari", sample_timestamp)
+        completed.status = "completed"
+        running = SyncModel("himawari", sample_timestamp.replace(hour=10))
+        running.status = "running"
+        other_source = SyncModel("goes", sample_timestamp.replace(hour=8))
+        other_source.status = "completed"
+        mock_redis.hget.side_effect = [
+            completed.to_json(),
+            running.to_json(),
+            other_source.to_json(),
+        ]
+
+        results, total = manager.get_syncs(
+            source="himawari", limit=10, offset=0, status="completed"
+        )
+
+        assert total == 1
+        assert len(results) == 1
+        assert results[0]["timestamp"] == sample_timestamp
+        assert results[0]["status"] == "completed"
+    
     def test_update_progress_with_task_manager_promotion(self, mock_redis, sample_timestamp):
         # Create mock task manager
         mock_task_manager = Mock()

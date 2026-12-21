@@ -137,8 +137,47 @@ describe("Dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Syncs" }));
 
     expect(await screen.findByText("himawari")).toBeInTheDocument();
-    expect(mocks.fetchSyncs).toHaveBeenCalledWith(1, 10, undefined);
+    expect(mocks.fetchSyncs).toHaveBeenCalledWith(1, 10, undefined, undefined);
     expect(screen.getByText("2 KB")).toBeInTheDocument();
+  });
+
+  it("passes the sync status filter to the API", async () => {
+    mocks.fetchSyncs.mockResolvedValue({
+      ...syncsResponse,
+      syncs: [sync]
+    });
+
+    render(<Dashboard />);
+    await screen.findByText("No tasks found");
+
+    fireEvent.click(screen.getByRole("button", { name: "Syncs" }));
+    await screen.findByText("himawari");
+
+    mocks.fetchSyncs.mockClear();
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "completed" }
+    });
+
+    await waitFor(() =>
+      expect(mocks.fetchSyncs).toHaveBeenCalledWith(
+        1,
+        10,
+        undefined,
+        "completed"
+      )
+    );
+  });
+
+  it("uses running rather than processing as the task status filter", async () => {
+    render(<Dashboard />);
+    await screen.findByText("No tasks found");
+
+    expect(
+      screen.getByRole("option", { name: "RUNNING" })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: "PROCESSING" })
+    ).not.toBeInTheDocument();
   });
 
   it("logs out by clearing the token and navigating home", async () => {
