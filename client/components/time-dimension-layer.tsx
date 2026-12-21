@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useCallback,
-  useImperativeHandle,
-  useRef,
-  forwardRef
-} from "react";
+import { useEffect, useCallback, useImperativeHandle, useRef } from "react";
 import { useMap } from "react-leaflet";
 import L from "leaflet";
 import dayjs from "dayjs";
@@ -127,222 +121,216 @@ export interface TimeDimensionLayerHandles {
   getCachedLayers: () => L.TileLayer[];
 }
 
-const TimeDimensionLayer = forwardRef<
-  TimeDimensionLayerHandles,
-  TimeDimensionLayerProps
->(
-  (
-    { urlTemplate, currentTime, timelineTime, bounds, onBufferingChange, attribution },
-    ref
-  ) => {
-    const zIndex = 100;
-    const map = useMap();
-    const isBufferingRef = useRef<boolean>(false);
+function TimeDimensionLayer({
+  urlTemplate,
+  currentTime,
+  timelineTime,
+  bounds,
+  onBufferingChange,
+  attribution,
+  ref
+}: TimeDimensionLayerProps & React.RefAttributes<TimeDimensionLayerHandles>) {
+  const zIndex = 100;
+  const map = useMap();
+  const isBufferingRef = useRef<boolean>(false);
 
-    // Cache system using Map<timestamp, TileLayer>
-    // Scoped to a single composite via compositeKey.
-    const layerCache = useRef<TimeLayerCache>(null!);
-    const currentLayerRef = useRef<L.TileLayer | null>(null);
-    // Expose handle
-    useImperativeHandle(
-      ref,
-      () => ({
-        getCurrentLayer: () => currentLayerRef.current,
-        getCachedLayers: () => layerCache.current.getLayers()
-      }),
-      []
-    );
+  // Cache system using Map<timestamp, TileLayer>
+  // Scoped to a single composite via compositeKey.
+  const layerCache = useRef<TimeLayerCache>(null!);
+  const currentLayerRef = useRef<L.TileLayer | null>(null);
+  // Expose handle
+  useImperativeHandle(
+    ref,
+    () => ({
+      getCurrentLayer: () => currentLayerRef.current,
+      getCachedLayers: () => layerCache.current.getLayers()
+    }),
+    []
+  );
 
-    // Update buffering state helper
-    const updateBufferingState = useCallback(
-      (isBuffering: boolean) => {
-        if (isBufferingRef.current !== isBuffering) {
-          isBufferingRef.current = isBuffering;
-          onBufferingChange?.(isBuffering);
-        }
-      },
-      [onBufferingChange]
-    );
-
-    // Check if next layer is ready (loaded or error)
-    const checkNextLayer = useCallback(
-      (targetTime: dayjs.Dayjs) => {
-        const nextTime = targetTime.add(10, "minute");
-
-        // If next time is after timeline, consider it ready
-        if (timelineTime && nextTime.isAfter(timelineTime)) return true;
-
-        const timestamp = nextTime.valueOf();
-        const state = layerCache.current.get(timestamp);
-        // If layer doesn't exist yet, consider it ready (not preloaded)
-        if (!state) return true;
-        return state.status === "loaded" || state.status === "error";
-      },
-      [timelineTime]
-    );
-
-    // Create tile layer
-    const createTileLayer = (targetTime: dayjs.Dayjs): L.TileLayer => {
-      const url = generateTileUrl(urlTemplate, targetTime);
-      const timestamp = targetTime.valueOf();
-
-      const layer = L.tileLayer(url, {
-        zIndex: zIndex - 1,
-        opacity: 0,
-        className: "time-dimension-layer",
-        noWrap: true,
-        bounds,
-        attribution
-      });
-
-      // Track layer state
-      layer.on("loading", () => {
-        updateBufferingState(true);
-      });
-
-      layer.on("load", () => {
-        layerCache.current.setStatus(timestamp, "loaded");
-        if (checkNextLayer(targetTime)) {
-          updateBufferingState(false);
-        }
-      });
-
-      layer.on("tileerror", () => {
-        // Mark error to stop buffering for this timestamp
-        layerCache.current.setStatus(timestamp, "error");
-        if (checkNextLayer(targetTime)) {
-          updateBufferingState(false);
-        }
-      });
-
-      return layer;
-    };
-
-    // Layer switching logic
-    const switchToTime = (targetTime: dayjs.Dayjs) => {
-      const timestamp = targetTime.valueOf();
-      const currentLayer = currentLayerRef.current;
-
-      // Get or create target layer
-      let targetLayer: L.TileLayer;
-      const cachedLayer = layerCache.current.get(timestamp);
-      if (cachedLayer) {
-        targetLayer = cachedLayer.layer;
-      } else {
-        targetLayer = createTileLayer(targetTime);
-        layerCache.current.set(timestamp, targetLayer);
-        // Update ref before addTo so layeradd listeners see the new layer immediately
-        currentLayerRef.current = targetLayer;
-        targetLayer.addTo(map);
+  // Update buffering state helper
+  const updateBufferingState = useCallback(
+    (isBuffering: boolean) => {
+      if (isBufferingRef.current !== isBuffering) {
+        isBufferingRef.current = isBuffering;
+        onBufferingChange?.(isBuffering);
       }
+    },
+    [onBufferingChange]
+  );
 
-      // Instant switch
-      if (currentLayer && currentLayer !== targetLayer) {
-        currentLayer.setOpacity(0);
-        currentLayer.setZIndex(zIndex - 1);
-      }
+  // Check if next layer is ready (loaded or error)
+  const checkNextLayer = useCallback(
+    (targetTime: dayjs.Dayjs) => {
+      const nextTime = targetTime.add(10, "minute");
 
-      targetLayer.setOpacity(1);
-      targetLayer.setZIndex(zIndex);
-      // For cached layers, update ref here since it wasn't done above
-      if (cachedLayer) {
-        currentLayerRef.current = targetLayer;
-      }
+      // If next time is after timeline, consider it ready
+      if (timelineTime && nextTime.isAfter(timelineTime)) return true;
 
-      // Check if we can stop buffering after switching
+      const timestamp = nextTime.valueOf();
+      const state = layerCache.current.get(timestamp);
+      // If layer doesn't exist yet, consider it ready (not preloaded)
+      if (!state) return true;
+      return state.status === "loaded" || state.status === "error";
+    },
+    [timelineTime]
+  );
+
+  // Create tile layer
+  const createTileLayer = (targetTime: dayjs.Dayjs): L.TileLayer => {
+    const url = generateTileUrl(urlTemplate, targetTime);
+    const timestamp = targetTime.valueOf();
+
+    const layer = L.tileLayer(url, {
+      zIndex: zIndex - 1,
+      opacity: 0,
+      className: "time-dimension-layer",
+      noWrap: true,
+      bounds,
+      attribution
+    });
+
+    // Track layer state
+    layer.on("loading", () => {
+      updateBufferingState(true);
+    });
+
+    layer.on("load", () => {
+      layerCache.current.setStatus(timestamp, "loaded");
       if (checkNextLayer(targetTime)) {
         updateBufferingState(false);
       }
+    });
+
+    layer.on("tileerror", () => {
+      // Mark error to stop buffering for this timestamp
+      layerCache.current.setStatus(timestamp, "error");
+      if (checkNextLayer(targetTime)) {
+        updateBufferingState(false);
+      }
+    });
+
+    return layer;
+  };
+
+  // Layer switching logic
+  const switchToTime = (targetTime: dayjs.Dayjs) => {
+    const timestamp = targetTime.valueOf();
+    const currentLayer = currentLayerRef.current;
+
+    // Get or create target layer
+    let targetLayer: L.TileLayer;
+    const cachedLayer = layerCache.current.get(timestamp);
+    if (cachedLayer) {
+      targetLayer = cachedLayer.layer;
+    } else {
+      targetLayer = createTileLayer(targetTime);
+      layerCache.current.set(timestamp, targetLayer);
+      // Update ref before addTo so layeradd listeners see the new layer immediately
+      currentLayerRef.current = targetLayer;
+      targetLayer.addTo(map);
+    }
+
+    // Instant switch
+    if (currentLayer && currentLayer !== targetLayer) {
+      currentLayer.setOpacity(0);
+      currentLayer.setZIndex(zIndex - 1);
+    }
+
+    targetLayer.setOpacity(1);
+    targetLayer.setZIndex(zIndex);
+    // For cached layers, update ref here since it wasn't done above
+    if (cachedLayer) {
+      currentLayerRef.current = targetLayer;
+    }
+
+    // Check if we can stop buffering after switching
+    if (checkNextLayer(targetTime)) {
+      updateBufferingState(false);
+    }
+  };
+
+  // Preload adjacent time layer (current +/- 10 minutes)
+  const preloadAdjacentLayer = (currentTime: dayjs.Dayjs) => {
+    const timesToPreload = [
+      currentTime.add(10, "minute"),
+      currentTime.subtract(10, "minute")
+    ];
+
+    timesToPreload.forEach((time) => {
+      if (timelineTime && time.isAfter(timelineTime)) return;
+
+      const timestamp = time.valueOf();
+      if (!layerCache.current.has(timestamp)) {
+        const layer = createTileLayer(time);
+        layer.addTo(map);
+        layer.setOpacity(0);
+        layerCache.current.set(timestamp, layer);
+      }
+    });
+  };
+
+  // Main effect - handles time changes and composite changes
+  useEffect(() => {
+    if (!map) return;
+
+    // Rebuild cache by urlTemplate on composite change
+    const currentKey = layerCache.current?.getCompositeKey();
+    if (currentKey !== urlTemplate) {
+      layerCache.current?.clear();
+      layerCache.current = new TimeLayerCache(map, urlTemplate, 60);
+      currentLayerRef.current = null;
+    }
+
+    if (!urlTemplate) return;
+
+    const timestamp = currentTime.valueOf();
+
+    // Initial setup or after composite switch
+    if (!currentLayerRef.current) {
+      const initialLayer = createTileLayer(currentTime);
+      layerCache.current.set(timestamp, initialLayer);
+      // Update ref before addTo so layeradd listeners see the new layer immediately
+      currentLayerRef.current = initialLayer;
+      initialLayer.addTo(map);
+      initialLayer.setOpacity(1);
+      initialLayer.setZIndex(zIndex);
+    } else {
+      switchToTime(currentTime);
+    }
+
+    // Preload adjacent layer
+    preloadAdjacentLayer(currentTime);
+  }, [currentTime, urlTemplate, map]);
+
+  // Handle view changes
+  useEffect(() => {
+    if (!map) return;
+
+    const handleViewChange = () => {
+      // Clear cache except current layer
+      layerCache.current.clear(currentLayerRef.current);
+      // Preload after view change
+      setTimeout(() => preloadAdjacentLayer(currentTime), 100);
     };
 
-    // Preload adjacent time layer (current +/- 10 minutes)
-    const preloadAdjacentLayer = (currentTime: dayjs.Dayjs) => {
-      const timesToPreload = [
-        currentTime.add(10, "minute"),
-        currentTime.subtract(10, "minute")
-      ];
-
-      timesToPreload.forEach((time) => {
-        if (timelineTime && time.isAfter(timelineTime)) return;
-
-        const timestamp = time.valueOf();
-        if (!layerCache.current.has(timestamp)) {
-          const layer = createTileLayer(time);
-          layer.addTo(map);
-          layer.setOpacity(0);
-          layerCache.current.set(timestamp, layer);
-        }
-      });
+    map.on("zoomend", handleViewChange);
+    map.on("moveend", handleViewChange);
+    return () => {
+      map.off("zoomend", handleViewChange);
+      map.off("moveend", handleViewChange);
     };
+  }, [map, currentTime, urlTemplate]);
 
-    // Main effect - handles time changes and composite changes
-    useEffect(() => {
-      if (!map) return;
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      layerCache.current.clear();
+      currentLayerRef.current = null;
+    };
+  }, [map]);
 
-      // Rebuild cache by urlTemplate on composite change
-      const currentKey = layerCache.current?.getCompositeKey();
-      if (currentKey !== urlTemplate) {
-        layerCache.current?.clear();
-        layerCache.current = new TimeLayerCache(map, urlTemplate, 60);
-        currentLayerRef.current = null;
-      }
+  return null;
+}
 
-      if (!urlTemplate) return;
-
-      const timestamp = currentTime.valueOf();
-
-      // Initial setup or after composite switch
-      if (!currentLayerRef.current) {
-        const initialLayer = createTileLayer(currentTime);
-        layerCache.current.set(timestamp, initialLayer);
-        // Update ref before addTo so layeradd listeners see the new layer immediately
-        currentLayerRef.current = initialLayer;
-        initialLayer.addTo(map);
-        initialLayer.setOpacity(1);
-        initialLayer.setZIndex(zIndex);
-      } else {
-        switchToTime(currentTime);
-      }
-
-      // Preload adjacent layer
-      preloadAdjacentLayer(currentTime);
-    }, [currentTime, urlTemplate, map]);
-
-    // Handle view changes
-    useEffect(() => {
-      if (!map) return;
-
-      const handleViewChange = () => {
-        // Clear cache except current layer
-        layerCache.current.clear(currentLayerRef.current);
-        // Preload after view change
-        setTimeout(() => preloadAdjacentLayer(currentTime), 100);
-      };
-
-      map.on("zoomend", handleViewChange);
-      map.on("moveend", handleViewChange);
-      return () => {
-        map.off("zoomend", handleViewChange);
-        map.off("moveend", handleViewChange);
-      };
-    }, [map, currentTime, urlTemplate]);
-
-    // Cleanup on unmount
-    useEffect(() => {
-      return () => {
-        layerCache.current.clear();
-        currentLayerRef.current = null;
-      };
-    }, [map]);
-
-    return null;
-  }
-);
-
-TimeDimensionLayer.displayName = "TimeDimensionLayer";
-
-export default TimeDimensionLayer as React.ForwardRefExoticComponent<
-  TimeDimensionLayerProps & React.RefAttributes<TimeDimensionLayerHandles>
-> & {
-  displayName?: string;
-};
+export default TimeDimensionLayer;

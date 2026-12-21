@@ -42,7 +42,6 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
         setIsAuthorized(true);
       } else {
         storage.set("auth-token", null);
-        setLocation("/login");
       }
       setIsValidating(false);
     };
@@ -50,12 +49,18 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
     checkAuth();
   }, [setLocation]);
 
+  // Redirect after validation fails (navigating during render triggers a warning)
+  useEffect(() => {
+    if (!isValidating && !isAuthorized) {
+      setLocation("/login");
+    }
+  }, [isValidating, isAuthorized, setLocation]);
+
   if (isValidating) {
     return <Loading />;
   }
 
   if (!isAuthorized) {
-    setLocation("/login");
     return null;
   }
 
