@@ -253,9 +253,15 @@ export default function MapView() {
 
   const isMobile = useIsMobile();
 
-  // References to the TimeDimensionLayer handles
-  const leftLayerRef = useRef<TimeDimensionLayerHandles | null>(null);
-  const rightLayerRef = useRef<TimeDimensionLayerHandles | null>(null);
+  // TimeDimensionLayer handles kept in state (not refs) so the split view
+  // renders as soon as both layers have mounted: mutating ref.current during
+  // mount does not trigger a re-render.
+  const [leftLayer, setLeftLayer] = useState<TimeDimensionLayerHandles | null>(
+    null
+  );
+  const [rightLayer, setRightLayer] = useState<TimeDimensionLayerHandles | null>(
+    null
+  );
 
   // Snapshot initial selected composites at mount-time for the init effect.
   // Using a ref guarantees we read the value that existed when the component
@@ -316,6 +322,16 @@ export default function MapView() {
     },
     []
   );
+
+  // Going back to a single composite unmounts the right layer, so its
+  // "loading" update may never arrive. Drop the flag on unmount to avoid a
+  // stuck global buffering indicator.
+  useEffect(() => {
+    if (rightLayer) return;
+    setLayerBufferingStates((prev) =>
+      prev.right ? { ...prev, right: false } : prev
+    );
+  }, [rightLayer]);
 
   // Get the latest update time for selected composites
   const latestCompositeTime = useMemo(() => {
@@ -531,7 +547,7 @@ export default function MapView() {
               timelineTime={timelineTime}
               urlTemplate={tileUrlTemplate(selectedComposites[0])}
               attribution={mapConfigs[selectedComposites[0]]?.attribution}
-              ref={leftLayerRef}
+              ref={setLeftLayer}
               bounds={compositeBounds || undefined}
               onBufferingChange={(isBuffering) =>
                 handleLayerBufferingChange("left", isBuffering)
@@ -546,7 +562,7 @@ export default function MapView() {
               timelineTime={timelineTime}
               urlTemplate={tileUrlTemplate(selectedComposites[1])}
               attribution={mapConfigs[selectedComposites[1]]?.attribution}
-              ref={rightLayerRef}
+              ref={setRightLayer}
               bounds={compositeBounds || undefined}
               onBufferingChange={(isBuffering) =>
                 handleLayerBufferingChange("right", isBuffering)
@@ -583,11 +599,11 @@ export default function MapView() {
           {/* Side-by-side control */}
           {isTimeSettled &&
             selectedComposites.length > 1 &&
-            leftLayerRef.current &&
-            rightLayerRef.current && (
+            leftLayer &&
+            rightLayer && (
               <SideBySide
-                leftLayer={leftLayerRef.current}
-                rightLayer={rightLayerRef.current}
+                leftLayer={leftLayer}
+                rightLayer={rightLayer}
                 selectedTime={selectedTime}
                 initialPosition={50}
               />
