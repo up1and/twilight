@@ -2,6 +2,11 @@ import { useEffect, useCallback, useImperativeHandle, useRef } from "react";
 import { useMap } from "react-leaflet";
 import L from "leaflet";
 import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+
+// `time.utc()` below needs the plugin registered in this module too, not only
+// as a side effect of whatever imports this component.
+dayjs.extend(utc);
 
 const generateTileUrl = (baseUrl: string, time: dayjs.Dayjs): string => {
   const timeStr = time.utc().format("YYYY-MM-DDTHH-mm-ss[Z]");
@@ -144,14 +149,14 @@ function TimeDimensionLayer({
 
   // Cache system using Map<timestamp, TileLayer>
   // Scoped to a single composite via compositeKey.
-  const layerCache = useRef<TimeLayerCache>(null!);
+  const layerCache = useRef<TimeLayerCache | null>(null);
   const currentLayerRef = useRef<L.TileLayer | null>(null);
   // Expose handle
   useImperativeHandle(
     ref,
     () => ({
       getCurrentLayer: () => currentLayerRef.current,
-      getCachedLayers: () => layerCache.current.getLayers()
+      getCachedLayers: () => layerCache.current?.getLayers() ?? []
     }),
     []
   );
@@ -173,7 +178,7 @@ function TimeDimensionLayer({
       if (timelineTime && nextTime.isAfter(timelineTime)) return true;
 
       const timestamp = nextTime.valueOf();
-      const state = layerCache.current.get(timestamp);
+      const state = layerCache.current?.get(timestamp);
       // If layer doesn't exist yet, consider it ready (not preloaded)
       if (!state) return true;
       return state.status === "loaded" || state.status === "error";
@@ -196,22 +201,27 @@ function TimeDimensionLayer({
         attribution
       });
 
-      // Track layer state
-      layer.on("loading", () => {
-        updateBufferingState(true);
+      // Track how many tiles of this layer actually loaded. Leaflet fires
+      // `load` once every tile settled, including failed ones.
+      let loadedTiles = 0;
+      layer.on("tileload", () => {
+        loadedTiles += 1;
       });
 
-      layer.on("load", () => {
-        layerCache.current.setStatus(timestamp, "loaded");
-        if (checkNextLayer(targetTime)) {
-          updateBufferingState(false);
+      // Only the layer currently on screen may drive the global buffering
+      // state; preloaded neighbours load silently in the background.
+      layer.on("loading", () => {
+        if (currentLayerRef.current === layer) {
+          updateBufferingState(true);
         }
       });
 
-      layer.on("tileerror", () => {
-        // Mark error to stop buffering for this timestamp
-        layerCache.current.setStatus(timestamp, "error");
-        if (checkNextLayer(targetTime)) {
+      layer.on("load", () => {
+        layerCache.current?.setStatus(
+          timestamp,
+          loadedTiles > 0 ? "loaded" : "error"
+        );
+        if (currentLayerRef.current === layer && checkNextLayer(targetTime)) {
           updateBufferingState(false);
         }
       });
@@ -229,12 +239,12 @@ function TimeDimensionLayer({
 
       // Get or create target layer
       let targetLayer: L.TileLayer;
-      const cachedLayer = layerCache.current.get(timestamp);
+      const cachedLayer = layerCache.current?.get(timestamp);
       if (cachedLayer) {
         targetLayer = cachedLayer.layer;
       } else {
         targetLayer = createTileLayer(targetTime);
-        layerCache.current.set(timestamp, targetLayer);
+        layerCache.current?.set(timestamp, targetLayer);
         // Update ref before addTo so layeradd listeners see the new layer immediately
         currentLayerRef.current = targetLayer;
         targetLayer.addTo(map);
@@ -253,8 +263,10 @@ function TimeDimensionLayer({
         currentLayerRef.current = targetLayer;
       }
 
-      // Check if we can stop buffering after switching
-      if (checkNextLayer(targetTime)) {
+      // A cached layer that is still loading only started reporting now.
+      if (cachedLayer && cachedLayer.status === "loading") {
+        updateBufferingState(true);
+      } else if (checkNextLayer(targetTime)) {
         updateBufferingState(false);
       }
     },
@@ -273,7 +285,7 @@ function TimeDimensionLayer({
         if (timelineTime && time.isAfter(timelineTime)) return;
 
         const timestamp = time.valueOf();
-        if (!layerCache.current.has(timestamp)) {
+        if (layerCache.current && !layerCache.current.has(timestamp)) {
           const layer = createTileLayer(time);
           layer.addTo(map);
           layer.setOpacity(0);
@@ -296,7 +308,7 @@ function TimeDimensionLayer({
       currentLayerRef.current = null;
     }
 
-    if (!urlTemplate) return;
+    if (!urlTemplate || !layerCache.current) return;
 
     const timestamp = currentTime.valueOf();
 
@@ -326,13 +338,16 @@ function TimeDimensionLayer({
 
   // Handle view changes
   useEffect(() => {
-    if (!map) return;
+    if (!map || !urlTemplate) return;
+
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
     const handleViewChange = () => {
       // Clear cache except current layer
-      layerCache.current.clear(currentLayerRef.current);
+      layerCache.current?.clear(currentLayerRef.current);
       // Preload after view change
-      setTimeout(() => preloadAdjacentLayer(currentTime), 100);
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => preloadAdjacentLayer(currentTime), 100);
     };
 
     map.on("zoomend", handleViewChange);
@@ -340,13 +355,15 @@ function TimeDimensionLayer({
     return () => {
       map.off("zoomend", handleViewChange);
       map.off("moveend", handleViewChange);
+      clearTimeout(timeoutId);
     };
-  }, [map, currentTime, preloadAdjacentLayer]);
+  }, [map, currentTime, urlTemplate, preloadAdjacentLayer]);
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      layerCache.current.clear();
+      layerCache.current?.clear();
+      layerCache.current = null;
       currentLayerRef.current = null;
     };
   }, [map]);
