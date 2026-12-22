@@ -72,9 +72,11 @@ export default function SideBySide({
     const onZoomEnd = () => updateClip();
     const onResize = () => updateClip();
     const onMove = () => updateClip(); // Add handler for move event for more responsive updates
+    let frameId: number | undefined;
     const onLayerAdd = () => {
       // Defer to next frame so the layer's DOM container is fully attached
-      requestAnimationFrame(updateClip);
+      if (frameId !== undefined) cancelAnimationFrame(frameId);
+      frameId = requestAnimationFrame(updateClip);
     };
 
     map.on("moveend", onMoveEnd);
@@ -84,10 +86,12 @@ export default function SideBySide({
     map.on("layeradd", onLayerAdd);
 
     // Initial update with delay
-    setTimeout(updateClip, 100);
+    const timeoutId = setTimeout(updateClip, 100);
 
     // Cleanup
     return () => {
+      clearTimeout(timeoutId);
+      if (frameId !== undefined) cancelAnimationFrame(frameId);
       map.off("moveend", onMoveEnd);
       map.off("zoomend", onZoomEnd);
       map.off("resize", onResize);
@@ -165,6 +169,11 @@ export default function SideBySide({
       document.removeEventListener("touchmove", handleDrag);
       document.removeEventListener("mouseup", handleDragEnd);
       document.removeEventListener("touchend", handleDragEnd);
+
+      // Unmounting mid-drag must not leave the map undraggable.
+      if (map && !map.dragging.enabled()) {
+        map.dragging.enable();
+      }
     };
   }, [isDragging, map, updateClip]);
 
