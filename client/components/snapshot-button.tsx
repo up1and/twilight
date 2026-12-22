@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Camera, Video, Loader2 } from "lucide-react";
 import {
   createSnapshot,
@@ -8,6 +8,7 @@ import {
 } from "../utils/api-client";
 import type { SnapshotResponse } from "../utils/api-client";
 import type { CompositeType } from "../utils/types";
+import { useModifierKey } from "../hooks/use-modifier-key";
 import dayjs from "dayjs";
 import "./snapshot-button.css";
 
@@ -63,34 +64,16 @@ export default function SnapshotButton({
   timedelta
 }: SnapshotButtonProps) {
   const [isLoading, setIsLoading] = useState(false);
-  const [isCtrlPressed, setIsCtrlPressed] = useState(false);
-  const [cancelled, setCancelled] = useState(false);
+  const isCtrlPressed = useModifierKey("Control");
+  // A ref (not state) so waitForSnapshot observes the unmount immediately;
+  // a captured state value would stay `false` for the whole 15-minute poll.
+  const cancelledRef = useRef(false);
 
   // Drop any in-flight polling when the button unmounts.
   useEffect(() => {
-    return () => setCancelled(true);
-  }, []);
-
-  // Track Ctrl key state
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Control") {
-        setIsCtrlPressed(true);
-      }
-    };
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.key === "Control") {
-        setIsCtrlPressed(false);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("keyup", handleKeyUp);
-
+    cancelledRef.current = false;
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("keyup", handleKeyUp);
+      cancelledRef.current = true;
     };
   }, []);
 
@@ -136,7 +119,10 @@ export default function SnapshotButton({
           response?.job_id &&
           (response.status === "pending" || response.status === "running")
         ) {
-          response = await waitForSnapshot(response.job_id, () => cancelled);
+          response = await waitForSnapshot(
+            response.job_id,
+            () => cancelledRef.current
+          );
         }
 
         if (

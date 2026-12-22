@@ -114,6 +114,17 @@ describe("MultiSelectComposite", () => {
     expect(onChange).toHaveBeenCalledWith(["ir_clouds", "ash"]);
   });
 
+  it("clears the tracked Control key state when the window loses focus", () => {
+    const { onChange } = renderSelect(["ir_clouds"]);
+
+    fireEvent.keyDown(window, { key: "Control" });
+    fireEvent(window, new Event("blur"));
+    fireEvent.click(screen.getByRole("button"));
+    fireEvent.click(openOption("Ash"));
+
+    expect(onChange).toHaveBeenCalledWith(["ash"]);
+  });
+
   it("renders availability icons for day and night composites", () => {
     const { container } = renderSelect(["ir_clouds"], vi.fn(), {
       availability: { airmass: "day", ash: "night" }

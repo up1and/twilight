@@ -3,6 +3,7 @@ import type React from "react";
 import { ChevronDown, Check, Sun, Moon } from "lucide-react";
 
 import type { CompositeType, AvailabilityType } from "../utils/types";
+import { useModifierKey } from "../hooks/use-modifier-key";
 import "./multi-select-composite.css";
 
 interface MultiSelectCompositeProps {
@@ -33,7 +34,7 @@ export default function MultiSelectComposite({
 }: MultiSelectCompositeProps) {
   const [isSelectOpen, setIsSelectOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [isCtrlPressed, setIsCtrlPressed] = useState(false);
+  const isCtrlPressed = useModifierKey("Control");
 
   // Format composite name for display (e.g., "day_convection" to "Day Convection")
   const upperCase = (name: string): string => {
@@ -46,29 +47,6 @@ export default function MultiSelectComposite({
       )
       .join(" ");
   };
-
-  // Track Ctrl key state
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Control") {
-        setIsCtrlPressed(true);
-      }
-    };
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.key === "Control") {
-        setIsCtrlPressed(false);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("keyup", handleKeyUp);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("keyup", handleKeyUp);
-    };
-  }, []);
 
   // Handle selection toggle
   const toggleOption = (option: CompositeType, e: React.MouseEvent) => {

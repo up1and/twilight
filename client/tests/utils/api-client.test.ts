@@ -232,6 +232,48 @@ describe("api-client", () => {
     expect(requests[0].body).toEqual(params);
   });
 
+  it("logs the server message and returns null when the snapshot request fails", async () => {
+    responder = () =>
+      jsonResponse(
+        {
+          error: "Not Found",
+          message:
+            "2 composite(s) in the requested range have not been processed yet"
+        },
+        404
+      );
+
+    const params = {
+      bbox: [100, 20, 140, 50] as [number, number, number, number],
+      timestamp: "2025-04-20T04:00:00",
+      composite: "true_color",
+      zoom: 6
+    };
+
+    await expect(api.createSnapshot(params)).resolves.toBeNull();
+    expect(consoleError).toHaveBeenCalledWith(
+      "Failed to create snapshot:",
+      "2 composite(s) in the requested range have not been processed yet"
+    );
+  });
+
+  it("logs the error itself when the snapshot error body is not JSON", async () => {
+    responder = () => new Response("bad request", { status: 400 });
+
+    const params = {
+      bbox: [100, 20, 140, 50] as [number, number, number, number],
+      timestamp: "2025-04-20T04:00:00",
+      composite: "true_color",
+      zoom: 6
+    };
+
+    await expect(api.createSnapshot(params)).resolves.toBeNull();
+    expect(consoleError).toHaveBeenCalledWith(
+      "Failed to create snapshot:",
+      expect.anything()
+    );
+  });
+
   it("fetches a snapshot job status by id", async () => {
     const response = {
       status: "completed",

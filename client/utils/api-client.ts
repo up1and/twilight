@@ -2,7 +2,7 @@
  * API Client Utility
  * Handles API requests using ky HTTP client
  */
-import ky from "ky";
+import ky, { HTTPError } from "ky";
 import type {
   TileJSON,
   MapConfig,
@@ -323,7 +323,14 @@ export async function createSnapshot(params: {
       .post(apiUrl("/api/snapshots"), { json: params })
       .json<SnapshotResponse>();
   } catch (error) {
-    console.error("Failed to create snapshot:", error);
+    let message: string | undefined;
+    if (error instanceof HTTPError) {
+      const body = (await error.response.json().catch(() => null)) as {
+        message?: string;
+      } | null;
+      message = body?.message;
+    }
+    console.error("Failed to create snapshot:", message ?? error);
     return null;
   }
 }

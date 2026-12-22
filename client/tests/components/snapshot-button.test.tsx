@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
@@ -362,5 +368,44 @@ describe("SnapshotButton", () => {
       "Snapshot error:",
       expect.any(Error)
     );
+  });
+
+  it("stops polling when the button unmounts", async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.createSnapshot.mockResolvedValue({
+        status: "pending",
+        job_id: "job-3"
+      });
+      mocks.getSnapshotJob.mockResolvedValue({
+        status: "pending",
+        job_id: "job-3"
+      });
+
+      const { unmount } = render(
+        <SnapshotButton
+          composites={["true_color"]}
+          selectedTime={selectedTime}
+          bbox={bbox}
+          zoom={6}
+        />
+      );
+
+      fireEvent.click(screen.getByRole("button"));
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1500);
+      });
+      expect(mocks.getSnapshotJob).toHaveBeenCalledTimes(1);
+
+      unmount();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(mocks.getSnapshotJob).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
