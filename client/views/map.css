@@ -1,7 +1,7 @@
 body {
   margin: 0;
   padding: 0;
-  font-family: "Arial, Helvetica, sans-serif";
+  font-family: Arial, Helvetica, sans-serif;
 }
 
 /* 100dvh tracks the dynamic viewport so bottom-anchored UI stays visible
@@ -42,6 +42,11 @@ body {
   width: 100%;
   pointer-events: none;
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Keep the timeline clear of the Leaflet attribution on mobile */
+.time-selector-container.mobile {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 15px);
 }
 
 /* Zoom control styling - treated as a group */
@@ -91,8 +96,6 @@ body {
 /* Mobile styles */
 @media (max-width: 768px) {
   .map-controls {
-    top: 10px;
-    right: 10px;
     flex-direction: column;
     align-items: flex-end;
     gap: 6px; /* Even smaller gap on mobile */

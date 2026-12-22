@@ -27,7 +27,7 @@
 
 .legend-badge:hover {
   background-color: rgba(255, 255, 255, 0.95);
-  color: var(--text-primary, #333);
+  color: var(--text, #333);
 }
 
 /* Expanded wrapper - same style as attribution */
@@ -40,7 +40,9 @@
   border-radius: 0;
   border: none;
   box-shadow: none;
-  width: 13vw;
+  width: auto;
+  min-width: 120px;
+  max-width: 240px;
 }
 
 /* Close button */
@@ -64,7 +66,7 @@
 }
 
 .legend-close:hover {
-  color: var(--text-primary, #333);
+  color: var(--text, #333);
   background-color: rgba(0, 0, 0, 0.05);
 }
 
@@ -95,7 +97,7 @@
 }
 
 .legend-label {
-  color: var(--text-primary, #333);
+  color: var(--text, #333);
   overflow-wrap: break-word;
   word-break: break-word;
   white-space: normal;
@@ -104,36 +106,30 @@
 /* Position variants for map integration */
 .map-legend-left {
   position: absolute;
-  bottom: 20px;
+  bottom: 40px;
   left: 0;
   z-index: 1000;
 }
 
 .map-legend-right {
   position: absolute;
-  bottom: 20px;
+  bottom: 40px;
   right: 0;
   z-index: 1000;
 }
 
 /* Mobile adjustments */
 @media (max-width: 768px) {
-  .map-legend-left {
-    bottom: 20px;
-    left: 0;
-    font-size: 10px;
-  }
-
+  .map-legend-left,
   .map-legend-right {
-    bottom: 20px;
-    right: 0;
-    font-size: 10px;
+    bottom: calc(env(safe-area-inset-bottom) + 120px);
   }
 
   .legend-wrapper {
     padding: 8px;
-    width: 13vw;
-    min-width: 60px;
+    width: auto;
+    min-width: 90px;
+    max-width: 60vw;
   }
 
   .legend-color-block {
@@ -143,6 +139,5 @@
 
   .legend-badge {
     padding: 8px 5px;
-    font-size: 10px;
   }
 }

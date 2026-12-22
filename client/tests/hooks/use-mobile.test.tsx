@@ -40,18 +40,27 @@ afterEach(() => {
 });
 
 describe("useIsMobile", () => {
-  it("reports mobile when the viewport is narrower than 768px", () => {
+  it("reports mobile when the viewport is 768px or narrower", () => {
     setViewportWidth(375);
     const { matchMedia } = installMatchMedia();
 
     const { result } = renderHook(() => useIsMobile());
 
-    expect(matchMedia).toHaveBeenCalledWith("(max-width: 767px)");
+    expect(matchMedia).toHaveBeenCalledWith("(max-width: 768px)");
     expect(result.current).toBe(true);
   });
 
-  it("reports desktop at the breakpoint width", () => {
+  it("treats exactly 768px as mobile", () => {
     setViewportWidth(768);
+    installMatchMedia();
+
+    const { result } = renderHook(() => useIsMobile());
+
+    expect(result.current).toBe(true);
+  });
+
+  it("reports desktop when the viewport is wider than 768px", () => {
+    setViewportWidth(769);
     installMatchMedia();
 
     const { result } = renderHook(() => useIsMobile());

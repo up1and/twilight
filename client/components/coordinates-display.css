@@ -16,8 +16,3 @@
   line-height: 18px;
 }
 
-@media (max-width: 768px) {
-  .coordinates-display {
-    font-size: 10px;
-  }
-}

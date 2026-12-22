@@ -108,7 +108,7 @@
   color: var(--warm-gray-500);
 }
 
-select {
+.dashboard select {
   font-family: inherit;
   padding: 6px 10px;
   border: var(--whisper-border);
@@ -120,11 +120,11 @@ select {
   transition: border-color 0.15s ease;
 }
 
-select:hover {
+.dashboard select:hover {
   border-color: var(--warm-gray-300);
 }
 
-select:focus {
+.dashboard select:focus {
   outline: 2px solid var(--dashboard-blue);
   outline-offset: 1px;
 }
