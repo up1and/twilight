@@ -48,8 +48,8 @@ export async function verifyToken(token: string): Promise<boolean> {
   }
 }
 
-// API base URL
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
+// API base URL (trailing slashes stripped so path joins stay clean)
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
 function apiUrl(path: string): string {
   return `${API_BASE}${path}`;
@@ -59,7 +59,7 @@ export function resolveApiUrl(path: string): string {
   if (!API_BASE || /^https?:\/\//i.test(path)) {
     return path;
   }
-  return `${API_BASE.replace(/\/+$/, "")}${path}`;
+  return `${API_BASE}${path}`;
 }
 
 // Create a ky instance with default options and dynamic auth token

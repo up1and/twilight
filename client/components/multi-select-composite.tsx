@@ -3,6 +3,7 @@ import type React from "react";
 import { ChevronDown, Check, Sun, Moon } from "lucide-react";
 
 import type { CompositeType, AvailabilityType } from "../utils/types";
+import { formatComposite } from "../utils/format-utils";
 import { useModifierKey } from "../hooks/use-modifier-key";
 import "./multi-select-composite.css";
 
@@ -35,18 +36,6 @@ export default function MultiSelectComposite({
   const [isSelectOpen, setIsSelectOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const isCtrlPressed = useModifierKey("Control");
-
-  // Format composite name for display (e.g., "day_convection" to "Day Convection")
-  const upperCase = (name: string): string => {
-    return name
-      .split("_")
-      .map((segment) =>
-        segment.length <= 2
-          ? segment.toUpperCase()
-          : segment[0].toUpperCase() + segment.slice(1).toLowerCase()
-      )
-      .join(" ");
-  };
 
   // Handle selection toggle
   const toggleOption = (option: CompositeType, e: React.MouseEvent) => {
@@ -102,13 +91,16 @@ export default function MultiSelectComposite({
   return (
     <div className="multi-select-composite" ref={dropdownRef}>
       <button
+        type="button"
         className="multi-select-button"
         onClick={() => setIsSelectOpen(!isSelectOpen)}
+        aria-haspopup="listbox"
+        aria-expanded={isSelectOpen}
       >
         <span className="selected-content">
           {selectedOptions.map((opt, i) => (
             <span key={opt} className="selected-item">
-              <span>{upperCase(opt)}</span>
+              <span>{formatComposite(opt)}</span>
               {i < selectedOptions.length - 1 && <span className="sep">,</span>}
             </span>
           ))}
@@ -117,16 +109,19 @@ export default function MultiSelectComposite({
       </button>
 
       {isSelectOpen && (
-        <div className="multi-select-dropdown">
+        <div className="multi-select-dropdown" role="listbox">
           {options.map((option) => (
-            <div
+            <button
+              type="button"
+              role="option"
+              aria-selected={selectedOptions.includes(option)}
               key={option}
               className={`multi-select-option ${
                 selectedOptions.includes(option) ? "selected" : ""
               }`}
               onClick={(e) => toggleOption(option, e)}
             >
-              <span>{upperCase(option)}</span>
+              <span>{formatComposite(option)}</span>
               {iconFor(availability[option])}
               <span
                 className={
@@ -137,7 +132,7 @@ export default function MultiSelectComposite({
               >
                 <Check size={14} strokeWidth={2.5} />
               </span>
-            </div>
+            </button>
           ))}
         </div>
       )}

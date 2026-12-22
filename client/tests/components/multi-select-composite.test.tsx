@@ -125,6 +125,18 @@ describe("MultiSelectComposite", () => {
     expect(onChange).toHaveBeenCalledWith(["ash"]);
   });
 
+  it("exposes the dropdown state and option roles to assistive tech", () => {
+    renderSelect(["ir_clouds"]);
+
+    const trigger = screen.getByRole("button");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(trigger);
+
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getAllByRole("option")).toHaveLength(options.length);
+  });
+
   it("renders availability icons for day and night composites", () => {
     const { container } = renderSelect(["ir_clouds"], vi.fn(), {
       availability: { airmass: "day", ash: "night" }

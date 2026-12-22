@@ -5,6 +5,7 @@
 }
 
 .multi-select-button {
+  font-family: inherit;
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -64,6 +65,13 @@
   align-items: center;
   gap: 8px;
   box-sizing: border-box;
+  width: 100%;
+  border: none;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
 }
 
 .multi-select-option:hover {

@@ -42,16 +42,15 @@ export default function MapLegend({
     <div className="map-legend-container">
       {isExpanded ? (
         <div className="legend-wrapper">
-          <span
+          <button
+            type="button"
             className="legend-close"
             onClick={() => setIsExpanded(false)}
-            role="button"
-            tabIndex={0}
             aria-label="Hide legend"
             onKeyDown={(e) => e.key === "Enter" && setIsExpanded(false)}
           >
             <X size={12} />
-          </span>
+          </button>
           <div className="legend-panel">
             <div className="legend-list">
               {items.map((item, index) => (
@@ -67,16 +66,16 @@ export default function MapLegend({
           </div>
         </div>
       ) : (
-        <span
+        <button
+          type="button"
           className="legend-badge"
           onClick={() => setIsExpanded(true)}
-          role="button"
-          tabIndex={0}
+          aria-expanded={isExpanded}
           aria-label="Show legend"
           onKeyDown={(e) => e.key === "Enter" && setIsExpanded(true)}
         >
           Legend
-        </span>
+        </button>
       )}
     </div>
   );

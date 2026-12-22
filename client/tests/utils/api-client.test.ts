@@ -209,6 +209,24 @@ describe("api-client", () => {
     );
   });
 
+  it("strips trailing slashes from the configured API base", async () => {
+    try {
+      vi.stubEnv("VITE_API_BASE_URL", "http://localhost:3000/");
+      vi.resetModules();
+      const mod = await import("../../utils/api-client");
+      responder = () =>
+        jsonResponse({ tasks: [], total: 0, page: 1, per_page: 20, pages: 0 });
+
+      await mod.fetchTasks();
+
+      expect(requests[0].request.url).toMatch(
+        /^http:\/\/localhost:3000\/api\/tasks\?/
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("posts snapshot parameters and returns the queued job", async () => {
     const response = {
       status: "pending",

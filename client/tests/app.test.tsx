@@ -56,6 +56,12 @@ describe("App routing", () => {
     expect(mocks.verifyToken).not.toHaveBeenCalled();
   });
 
+  it("redirects unknown paths to the map route", async () => {
+    renderAt("/does-not-exist");
+
+    expect(await screen.findByText("Map View")).toBeInTheDocument();
+  });
+
   it("redirects to login when no token is stored", async () => {
     const { memory } = renderAt("/dashboard");
 

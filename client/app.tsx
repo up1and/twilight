@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Route, Switch, useLocation } from "wouter";
+import { Redirect, Route, Switch, useLocation } from "wouter";
 import { LoaderCircle } from "lucide-react";
 import Map from "./views/map";
 import Login from "./views/login";
@@ -47,7 +47,7 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
     };
 
     checkAuth();
-  }, [setLocation]);
+  }, []);
 
   // Redirect after validation fails (navigating during render triggers a warning)
   useEffect(() => {
@@ -76,6 +76,9 @@ export default function App() {
           {() => <ProtectedRoute component={Dashboard} />}
         </Route>
         <Route path="/" component={Map} />
+        <Route>
+          <Redirect to="/" replace />
+        </Route>
       </Switch>
     </Suspense>
   );

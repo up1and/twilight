@@ -9,6 +9,8 @@
 .legend-badge {
   display: inline-block;
   background-color: rgba(255, 255, 255, 0.8);
+  border: none;
+  font-family: inherit;
   padding: 6px 3px;
   font-size: 10px;
   color: var(--text-muted, #888);
@@ -51,6 +53,9 @@
   justify-content: center;
   width: 16px;
   height: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
   cursor: pointer;
   color: var(--text-muted, #888);
   transition:

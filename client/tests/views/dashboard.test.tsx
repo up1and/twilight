@@ -116,6 +116,7 @@ describe("Dashboard", () => {
 
     const badge = document.querySelector(".status-badge")!;
     expect(badge).toHaveTextContent("COMPLETED");
+    expect(badge.tagName).toBe("BUTTON");
     fireEvent.click(badge);
 
     expect(mocks.fetchProfile).toHaveBeenCalledWith("t1");

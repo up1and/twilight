@@ -24,6 +24,7 @@ import {
   fetchProfile
 } from "../utils/api-client";
 import { useTitle } from "../hooks/use-title";
+import { formatComposite } from "../utils/format-utils";
 import type { Task, Sync, Profile } from "../utils/types";
 import "./dashboard.css";
 
@@ -36,16 +37,6 @@ interface ResourceData {
   time: number;
   memory: number;
   cpu_percent: number;
-}
-
-function formatComposite(str: string | undefined): string {
-  if (!str) return "N/A";
-  // Special case for ir_clouds -> IR Clouds
-  if (str === "ir_clouds") return "IR Clouds";
-  return str
-    .split("_")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
 }
 
 function formatDateTimeMin(dateStr: string | null | undefined): string {
@@ -159,12 +150,13 @@ const TaskCard = ({
         <span className="timestamp">{formatDateTimeMin(task.timestamp)}</span>
       </div>
       {task.status === "completed" ? (
-        <span
+        <button
+          type="button"
           className={`status-badge status-${task.status} clickable`}
           onClick={() => onViewProfile?.(task.task_id)}
         >
           {task.status?.toUpperCase()}
-        </span>
+        </button>
       ) : (
         <span className={`status-badge status-${task.status}`}>
           {task.status?.toUpperCase()}
